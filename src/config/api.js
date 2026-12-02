@@ -3,7 +3,7 @@ import axios from 'axios';
 // Centralized API configuration pointing to legacy 2025 PHP APIs
 export const API_BASE_URL = 'https://agnicarrental.com/2025';
 
-export const RAZORPAY_KEY = 'rzp_test_GIqSfPJk12gAgz'; // Test Key matching the Flutter customer app configuration
+export const RAZORPAY_KEY = 'rzp_live_U77QhmZNV2ToTp'; // Live Key matching backend get_razorpay_config.php
 
 export const endpoints = {
   getPaymentConfig: `${API_BASE_URL}/get_razorpay_config.php`,

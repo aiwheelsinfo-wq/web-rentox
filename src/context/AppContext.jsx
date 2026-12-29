@@ -1,18 +1,18 @@
+import { clearPrivateData, signalAccountChange } from '../utils/privateData';
 import React, { createContext, useState, useEffect, useCallback } from 'react';
-import axios from 'axios';
-import { endpoints } from '../config/api';
+import axios, { endpoints } from '../config/api';
 
 export const AppContext = createContext();
 
 export const AppProvider = ({ children }) => {
-  const [phoneNumber, setPhoneNumber] = useState(() => localStorage.getItem('cust_phone_number') || '');
-  const [isLoggedIn, setIsLoggedIn] = useState(() => !!localStorage.getItem('cust_phone_number'));
+  const [phoneNumber, setPhoneNumber] = useState(() => sessionStorage.getItem('cust_phone_number') || '');
+  const [isLoggedIn, setIsLoggedIn] = useState(() => !!sessionStorage.getItem('cust_phone_number'));
 
   // Agent Status & Profile states
-  const [agentStatus, setAgentStatus] = useState(() => localStorage.getItem('rentox_agent_status') || 'not_checked');
+  const [agentStatus, setAgentStatus] = useState(() => sessionStorage.getItem('rentox_agent_status') || 'not_checked');
   const [agentProfile, setAgentProfile] = useState(() => {
     try {
-      const saved = localStorage.getItem('rentox_agent_profile');
+      const saved = sessionStorage.getItem('rentox_agent_profile');
       return saved ? JSON.parse(saved) : null;
     } catch {
       return null;
@@ -23,19 +23,19 @@ export const AppProvider = ({ children }) => {
     const targetPhone = phoneToQuery || phoneNumber;
     if (!targetPhone) return { registered: false, status: 'not_checked' };
     try {
-      const res = await axios.get(`${endpoints.agentApi}?action=check_status&phone_number=${targetPhone}`);
+      const res = await axios.get(`${endpoints.agentApi}&action=check_status&phone_number=${targetPhone}`);
       if (res.data && res.data.status === 'success') {
         if (res.data.registered && res.data.agent) {
           const ag = res.data.agent;
           setAgentStatus(ag.status);
           setAgentProfile(ag);
-          localStorage.setItem('rentox_agent_status', ag.status);
-          localStorage.setItem('rentox_agent_profile', JSON.stringify(ag));
+          sessionStorage.setItem('rentox_agent_status', ag.status);
+          sessionStorage.setItem('rentox_agent_profile', JSON.stringify(ag));
 
           // If agent is NOT approved (e.g. rejected, revoked, pending), revoke agent mode immediately!
           if (ag.status !== 'approved') {
             setUserRole('customer');
-            localStorage.setItem('user_role', 'customer');
+            sessionStorage.setItem('user_role', 'customer');
           }
 
           return { registered: true, status: ag.status, agent: ag };
@@ -43,9 +43,9 @@ export const AppProvider = ({ children }) => {
           setAgentStatus('not_registered');
           setAgentProfile(null);
           setUserRole('customer');
-          localStorage.setItem('rentox_agent_status', 'not_registered');
-          localStorage.setItem('user_role', 'customer');
-          localStorage.removeItem('rentox_agent_profile');
+          sessionStorage.setItem('rentox_agent_status', 'not_registered');
+          sessionStorage.setItem('user_role', 'customer');
+          sessionStorage.removeItem('rentox_agent_profile');
           return { registered: false, status: 'not_registered' };
         }
       }
@@ -72,19 +72,19 @@ export const AppProvider = ({ children }) => {
     return () => window.removeEventListener('focus', handleFocus);
   }, [phoneNumber, fetchAgentStatus]);
 
-  // Search parameters persisted to localStorage to prevent refresh data loss
-  const [tripType, setTripType] = useState(() => localStorage.getItem('search_tripType') || 'One-way');
-  const [fromAddress, setFromAddress] = useState(() => localStorage.getItem('search_fromAddress') || 'Pune, Maharashtra, India');
-  const [toAddress, setToAddress] = useState(() => localStorage.getItem('search_toAddress') || 'Mumbai, Maharashtra, India');
+  // Search parameters persisted to sessionStorage to prevent refresh data loss
+  const [tripType, setTripType] = useState(() => sessionStorage.getItem('search_tripType') || 'One-way');
+  const [fromAddress, setFromAddress] = useState(() => sessionStorage.getItem('search_fromAddress') || 'Pune, Maharashtra, India');
+  const [toAddress, setToAddress] = useState(() => sessionStorage.getItem('search_toAddress') || 'Mumbai, Maharashtra, India');
   const getInitialPickupDate = () => {
     const today = new Date().toISOString().split('T')[0];
-    const saved = localStorage.getItem('search_pickupDate');
+    const saved = sessionStorage.getItem('search_pickupDate');
     if (saved && saved >= today) return saved;
     return today;
   };
 
   const getInitialPickupTime = () => {
-    const saved = localStorage.getItem('search_pickupTime');
+    const saved = sessionStorage.getItem('search_pickupTime');
     if (saved) return saved;
     const now = new Date();
     let hours = now.getHours();
@@ -97,47 +97,47 @@ export const AppProvider = ({ children }) => {
 
   const [pickupDate, setPickupDate] = useState(getInitialPickupDate);
   const [pickupTime, setPickupTime] = useState(getInitialPickupTime);
-  const [returnDate, setReturnDate] = useState(() => localStorage.getItem('search_returnDate') || '');
-  const [returnTime, setReturnTime] = useState(() => localStorage.getItem('search_returnTime') || '10:00 AM');
+  const [returnDate, setReturnDate] = useState(() => sessionStorage.getItem('search_returnDate') || '');
+  const [returnTime, setReturnTime] = useState(() => sessionStorage.getItem('search_returnTime') || '10:00 AM');
 
   // Road distance state persisted across page reloads
   const [calculatedDistanceKm, setCalculatedDistanceKm] = useState(() => {
-    const saved = localStorage.getItem('search_calculatedDistanceKm');
+    const saved = sessionStorage.getItem('search_calculatedDistanceKm');
     return saved ? parseFloat(saved) : null;
   });
 
   // Lat/Lng coordinates for location estimation (persisted)
   const [fromLat, setFromLat] = useState(() => {
-    const saved = localStorage.getItem('search_fromLat');
+    const saved = sessionStorage.getItem('search_fromLat');
     return saved ? parseFloat(saved) : 18.52043;
   });
   const [fromLng, setFromLng] = useState(() => {
-    const saved = localStorage.getItem('search_fromLng');
+    const saved = sessionStorage.getItem('search_fromLng');
     return saved ? parseFloat(saved) : 73.856743;
   });
   const [toLat, setToLat] = useState(() => {
-    const saved = localStorage.getItem('search_toLat');
+    const saved = sessionStorage.getItem('search_toLat');
     return saved ? parseFloat(saved) : 19.07609;
   });
   const [toLng, setToLng] = useState(() => {
-    const saved = localStorage.getItem('search_toLng');
+    const saved = sessionStorage.getItem('search_toLng');
     return saved ? parseFloat(saved) : 72.877707;
   });
 
   // Multi-stop state for Local Duty (Hourly Rental)
   const [intermediateStops, setIntermediateStops] = useState(() => {
     try {
-      const saved = localStorage.getItem('search_intermediateStops');
+      const saved = sessionStorage.getItem('search_intermediateStops');
       return saved ? JSON.parse(saved) : [];
     } catch (_) {
       return [];
     }
   });
-  const [dropAddress, setDropAddress] = useState(() => localStorage.getItem('search_dropAddress') || '');
+  const [dropAddress, setDropAddress] = useState(() => sessionStorage.getItem('search_dropAddress') || '');
 
   // Active selections
   const [selectedCar, setSelectedCar] = useState(() => {
-    const saved = localStorage.getItem('search_selectedCar');
+    const saved = sessionStorage.getItem('search_selectedCar');
     try {
       return saved ? JSON.parse(saved) : null;
     } catch (_) {
@@ -146,148 +146,141 @@ export const AppProvider = ({ children }) => {
   });
 
   const [tempBookingId, setTempBookingId] = useState(() => {
-    const saved = localStorage.getItem('search_tempBookingId');
+    const saved = sessionStorage.getItem('search_tempBookingId');
     if (saved === '347') {
-      localStorage.removeItem('search_tempBookingId');
+      sessionStorage.removeItem('search_tempBookingId');
       return '';
     }
     return saved || '';
   });
 
-  // Sync state values back to localStorage on change
+  // Sync state values back to sessionStorage on change
   useEffect(() => {
-    localStorage.setItem('search_tripType', tripType);
+    sessionStorage.setItem('search_tripType', tripType);
   }, [tripType]);
 
   useEffect(() => {
-    localStorage.setItem('search_fromAddress', fromAddress);
+    sessionStorage.setItem('search_fromAddress', fromAddress);
   }, [fromAddress]);
 
   useEffect(() => {
-    localStorage.setItem('search_toAddress', toAddress);
+    sessionStorage.setItem('search_toAddress', toAddress);
   }, [toAddress]);
 
   useEffect(() => {
-    localStorage.setItem('search_pickupDate', pickupDate);
+    sessionStorage.setItem('search_pickupDate', pickupDate);
   }, [pickupDate]);
 
   useEffect(() => {
-    localStorage.setItem('search_pickupTime', pickupTime);
+    sessionStorage.setItem('search_pickupTime', pickupTime);
   }, [pickupTime]);
 
   useEffect(() => {
-    localStorage.setItem('search_returnDate', returnDate);
+    sessionStorage.setItem('search_returnDate', returnDate);
   }, [returnDate]);
 
   useEffect(() => {
-    localStorage.setItem('search_returnTime', returnTime);
+    sessionStorage.setItem('search_returnTime', returnTime);
   }, [returnTime]);
 
   useEffect(() => {
-    localStorage.setItem('search_fromLat', String(fromLat));
+    sessionStorage.setItem('search_fromLat', String(fromLat));
   }, [fromLat]);
 
   useEffect(() => {
-    localStorage.setItem('search_fromLng', String(fromLng));
+    sessionStorage.setItem('search_fromLng', String(fromLng));
   }, [fromLng]);
 
   useEffect(() => {
-    localStorage.setItem('search_toLat', String(toLat));
+    sessionStorage.setItem('search_toLat', String(toLat));
   }, [toLat]);
 
   useEffect(() => {
-    localStorage.setItem('search_toLng', String(toLng));
+    sessionStorage.setItem('search_toLng', String(toLng));
   }, [toLng]);
 
   useEffect(() => {
     if (selectedCar) {
-      localStorage.setItem('search_selectedCar', JSON.stringify(selectedCar));
+      sessionStorage.setItem('search_selectedCar', JSON.stringify(selectedCar));
     } else {
-      localStorage.removeItem('search_selectedCar');
+      sessionStorage.removeItem('search_selectedCar');
     }
   }, [selectedCar]);
 
   useEffect(() => {
     try {
-      localStorage.setItem('search_intermediateStops', JSON.stringify(intermediateStops));
+      sessionStorage.setItem('search_intermediateStops', JSON.stringify(intermediateStops));
     } catch (_) {}
   }, [intermediateStops]);
 
   useEffect(() => {
-    localStorage.setItem('search_dropAddress', dropAddress);
+    sessionStorage.setItem('search_dropAddress', dropAddress);
   }, [dropAddress]);
 
   useEffect(() => {
     if (calculatedDistanceKm !== null && calculatedDistanceKm !== undefined && calculatedDistanceKm > 0) {
-      localStorage.setItem('search_calculatedDistanceKm', String(calculatedDistanceKm));
+      sessionStorage.setItem('search_calculatedDistanceKm', String(calculatedDistanceKm));
     } else {
-      localStorage.removeItem('search_calculatedDistanceKm');
+      sessionStorage.removeItem('search_calculatedDistanceKm');
     }
   }, [calculatedDistanceKm]);
 
   useEffect(() => {
     if (tempBookingId && tempBookingId !== '347') {
-      localStorage.setItem('search_tempBookingId', tempBookingId);
+      sessionStorage.setItem('search_tempBookingId', tempBookingId);
     } else {
-      localStorage.removeItem('search_tempBookingId');
+      sessionStorage.removeItem('search_tempBookingId');
     }
   }, [tempBookingId]);
 
   const [userRole, setUserRole] = useState(() => {
-    const savedRole = localStorage.getItem('user_role') || 'customer';
-    const savedStatus = localStorage.getItem('rentox_agent_status');
+    const savedRole = sessionStorage.getItem('user_role') || 'customer';
+    const savedStatus = sessionStorage.getItem('rentox_agent_status');
     if (savedRole === 'agent' && savedStatus !== 'approved') {
-      localStorage.setItem('user_role', 'customer');
+      sessionStorage.setItem('user_role', 'customer');
       return 'customer';
     }
     return savedRole;
   });
-  const [agentCommission, setAgentCommission] = useState(() => parseFloat(localStorage.getItem('agent_commission') || '0'));
+  const [agentCommission, setAgentCommission] = useState(() => parseFloat(sessionStorage.getItem('agent_commission') || '0'));
 
   // Auto-enforce: never allow userRole === 'agent' unless agentStatus === 'approved'
   useEffect(() => {
     if (userRole === 'agent' && agentStatus !== 'approved' && agentStatus !== 'not_checked') {
       setUserRole('customer');
-      localStorage.setItem('user_role', 'customer');
+      sessionStorage.setItem('user_role', 'customer');
     }
   }, [userRole, agentStatus]);
 
   useEffect(() => {
-    localStorage.setItem('user_role', userRole);
+    sessionStorage.setItem('user_role', userRole);
   }, [userRole]);
 
   useEffect(() => {
-    localStorage.setItem('agent_commission', String(agentCommission));
+    sessionStorage.setItem('agent_commission', String(agentCommission));
   }, [agentCommission]);
 
-  const loginUser = (phone, role = 'customer', token = null) => {
-    const savedStatus = localStorage.getItem('rentox_agent_status');
+  const loginUser = (phone, role = 'customer') => {
+    const savedStatus = sessionStorage.getItem('rentox_agent_status');
     const effectiveRole = (role === 'agent' && savedStatus !== 'approved') ? 'customer' : role;
-    localStorage.setItem('cust_phone_number', phone);
-    localStorage.setItem('user_role', effectiveRole);
-    if (token) {
-      localStorage.setItem('rentox_jwt_token', token);
-    }
+    signalAccountChange();
+    sessionStorage.setItem('cust_phone_number', phone);
+    sessionStorage.setItem('user_role', effectiveRole);
     setPhoneNumber(phone);
     setUserRole(effectiveRole);
     setIsLoggedIn(true);
   };
 
-  const logoutUser = () => {
-    localStorage.removeItem('cust_phone_number');
-    localStorage.removeItem('user_role');
-    localStorage.removeItem('agent_commission');
-    localStorage.removeItem('rentox_agent_status');
-    localStorage.removeItem('rentox_agent_profile');
-    localStorage.removeItem('rentox_agent_wallet');
-    localStorage.removeItem('rentox_jwt_token');
-    localStorage.removeItem('rentox_reg_token');
-    setPhoneNumber('');
-    setUserRole('customer');
-    setAgentCommission(0);
-    setAgentStatus('not_checked');
-    setAgentProfile(null);
-    setIsLoggedIn(false);
+  const logoutUser = async (destination = '/') => {
+    try {
+      await axios.post(endpoints.logout);
+    } catch {
+      window.alert('Sign out failed. Please reconnect and try again.');
+      return;
+    }
+    clearPrivateData();
+    signalAccountChange();
+    window.location.replace(destination);
   };
 
   return (

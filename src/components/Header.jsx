@@ -1,10 +1,9 @@
 import React, { useContext, useState, useEffect, useRef } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { AppContext } from '../context/AppContext';
 
 const Header = () => {
   const { isLoggedIn, phoneNumber, logoutUser } = useContext(AppContext);
-  const navigate = useNavigate();
   const location = useLocation();
 
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -49,7 +48,6 @@ const Header = () => {
     logoutUser();
     setDropdownOpen(false);
     setMobileMenuOpen(false);
-    navigate('/');
   };
 
   const navLinks = [

@@ -1,9 +1,8 @@
 import React, { useState, useContext, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import axios from 'axios';
+import axios, { endpoints } from '../config/api';
 import Swal from 'sweetalert2';
 import { AppContext } from '../context/AppContext';
-import { endpoints } from '../config/api';
 
 // One-time font injection — purely presentational, matches the History page's type system.
 const useTicketFonts = () => {
@@ -35,7 +34,10 @@ const Profile = () => {
   useTicketFonts();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const redirectUrl = searchParams.get('redirect');
+  const requestedPath = searchParams.get('redirect') || '';
+  const redirectUrl = /^\/(?![\\/])/.test(requestedPath) &&
+    new URL(requestedPath, window.location.origin).origin === window.location.origin
+    ? requestedPath : null;
   const {
     isLoggedIn,
     phoneNumber,
@@ -122,7 +124,7 @@ const Profile = () => {
     try {
       const res = await fetchAgentStatus(targetPhone);
       if (res.registered && res.status === 'approved') {
-        loginUser(targetPhone, 'agent', pendingToken);
+        loginUser(targetPhone, 'agent');
         setShowRoleModal(false);
         setSuccessMsg(`Welcome back! Logged in as Verified Agent (${res.agent?.agency_name || ''})`);
         if (redirectUrl) {
@@ -184,7 +186,7 @@ const Profile = () => {
         formData.append('profile_photo', agentPhotoFile);
       }
 
-      const response = await axios.post(`${endpoints.agentApi}?action=register_agent`, formData, {
+      const response = await axios.post(`${endpoints.agentApi}&action=register_agent`, formData, {
         headers: { 'Content-Type': 'multipart/form-data' }
       });
 
@@ -225,7 +227,7 @@ const Profile = () => {
 
     setUpdatingProfile(true);
     try {
-      const activePhone = phoneNumber || profileData?.phone_number || profileData?.mobile || localStorage.getItem('user_phone') || '';
+      const activePhone = phoneNumber || profileData?.phone_number || profileData?.mobile || sessionStorage.getItem('user_phone') || '';
       const response = await axios.post(endpoints.customerReg, {
         phone_number: activePhone,
         name: editName,
@@ -237,9 +239,6 @@ const Profile = () => {
       });
 
       if (response.data && response.data.status === 'success') {
-        if (response.data.token) {
-          localStorage.setItem('rentox_jwt_token', response.data.token);
-        }
         Swal.fire({
           icon: 'success',
           title: 'Updated!',
@@ -267,7 +266,6 @@ const Profile = () => {
     }
   };
 
-  const [pendingToken, setPendingToken] = useState(() => localStorage.getItem('rentox_jwt_token') || '');
 
   const handleSendOtp = async (e) => {
     e.preventDefault();
@@ -326,15 +324,7 @@ const Profile = () => {
       });
 
       if (response.data && response.data.status === 'success') {
-        const { is_registered, token, registration_token } = response.data;
-        if (token) {
-          localStorage.setItem('rentox_jwt_token', token);
-          setPendingToken(token);
-        }
-        if (registration_token) {
-          localStorage.setItem('rentox_reg_token', registration_token);
-        }
-
+        const { is_registered } = response.data;
         if (is_registered) {
           setPendingLoginPhone(phone.trim());
           setShowRoleModal(true);
@@ -363,22 +353,16 @@ const Profile = () => {
     setLoading(true);
 
     try {
-      const regToken = localStorage.getItem('rentox_reg_token');
       const response = await axios.post(endpoints.customerReg, {
         name: regName.trim(),
         email: regEmail.trim(),
         phone_number: phone.trim(),
         agent_id: 'Not Filled',
         city: 'Not Filled',
-        pincode: '0',
-        reg_token: regToken
+        pincode: '0'
       });
 
       if (response.data && response.data.status === 'success') {
-        if (response.data.token) {
-          localStorage.setItem('rentox_jwt_token', response.data.token);
-          setPendingToken(response.data.token);
-        }
 
         if (referralCode.trim()) {
           const refBody = new URLSearchParams();
@@ -602,7 +586,6 @@ const Profile = () => {
                   }).then((result) => {
                     if (result.isConfirmed) {
                       logoutUser();
-                      navigate('/');
                     }
                   });
                 }}
@@ -1062,7 +1045,7 @@ const Profile = () => {
                 <button
                   type="button"
                   onClick={() => {
-                    loginUser(pendingLoginPhone || phone, 'customer', pendingToken);
+                    loginUser(pendingLoginPhone || phone, 'customer');
                     setShowRoleModal(false);
                     setSuccessMsg('Logged in as Customer successfully!');
                     if (redirectUrl) {
@@ -1317,7 +1300,7 @@ const Profile = () => {
                 type="button"
                 onClick={() => {
                   setShowPendingModal(false);
-                  loginUser(pendingLoginPhone || phone || phoneNumber, 'customer', pendingToken);
+                  loginUser(pendingLoginPhone || phone || phoneNumber, 'customer');
                   if (redirectUrl) {
                     navigate(redirectUrl);
                   }

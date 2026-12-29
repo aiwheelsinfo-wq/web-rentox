@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
-import { endpoints } from '../config/api';
+import axios, { endpoints } from '../config/api';
 
 const POSITIVE_TAGS = [
   '✨ Clean Vehicle',

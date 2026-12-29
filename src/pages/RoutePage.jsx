@@ -172,7 +172,7 @@ const RoutePage = () => {
     }
     if (route.distanceKm) {
       if (setCalculatedDistanceKm) setCalculatedDistanceKm(route.distanceKm);
-      localStorage.setItem('search_calculatedDistanceKm', String(route.distanceKm));
+      sessionStorage.setItem('search_calculatedDistanceKm', String(route.distanceKm));
     }
 
     try {

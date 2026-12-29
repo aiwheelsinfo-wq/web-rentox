@@ -1,8 +1,7 @@
 import React, { useState, useEffect, useContext } from 'react';
 import { useNavigate } from 'react-router-dom';
-import axios from 'axios';
+import axios, { endpoints } from '../config/api';
 import { AppContext } from '../context/AppContext';
-import { endpoints } from '../config/api';
 import { parseRoute } from '../utils/routeHelper';
 
 // One-time font injection — purely presentational, doesn't touch app logic.
@@ -90,7 +89,7 @@ const History = () => {
     setLoading(true);
     setErrorMsg('');
     try {
-      const response = await axios.get(`${endpoints.bookingStatus}?phone_number=${phoneNumber}`);
+      const response = await axios.get(`${endpoints.bookingStatus}&phone_number=${phoneNumber}`);
       if (response.data && response.data.status === 'success') {
         // Sort by booking date descending
         const sorted = response.data.data.sort((a, b) => b.id - a.id);

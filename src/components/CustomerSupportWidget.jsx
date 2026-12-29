@@ -1,13 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
-import axios from 'axios';
+import axios, { endpoints } from '../config/api';
 
-const API_BASE = 'https://agnicarrental.com/admin2025/support_chat.php';
 
 export default function CustomerSupportWidget() {
   const [isOpen, setIsOpen] = useState(false);
-  const [customerPhone, setCustomerPhone] = useState(() => localStorage.getItem('rentox_cust_phone') || '');
-  const [customerName, setCustomerName] = useState(() => localStorage.getItem('rentox_cust_name') || '');
-  const [isRegistered, setIsRegistered] = useState(() => !!localStorage.getItem('rentox_cust_phone'));
+  const [customerPhone, setCustomerPhone] = useState(() => sessionStorage.getItem('rentox_cust_phone') || '');
+  const [customerName, setCustomerName] = useState(() => sessionStorage.getItem('rentox_cust_name') || '');
+  const [isRegistered, setIsRegistered] = useState(() => !!sessionStorage.getItem('rentox_cust_phone'));
 
   const [messages, setMessages] = useState([]);
   const [inputText, setInputText] = useState('');
@@ -20,7 +19,7 @@ export default function CustomerSupportWidget() {
   const fetchMessages = async (phoneToFetch = customerPhone) => {
     if (!phoneToFetch) return;
     try {
-      const res = await axios.get(`${API_BASE}?action=get_messages&user_phone=${phoneToFetch}&user_type=customer&reader=customer`);
+      const res = await axios.get(`${endpoints.support}&action=get_messages&user_phone=${phoneToFetch}&user_type=customer&reader=customer`);
       if (res.data && res.data.status === 'success') {
         const list = res.data.messages || [];
         setMessages(list);
@@ -67,8 +66,8 @@ export default function CustomerSupportWidget() {
       return;
     }
 
-    localStorage.setItem('rentox_cust_phone', cleanPhone);
-    localStorage.setItem('rentox_cust_name', cleanName);
+    sessionStorage.setItem('rentox_cust_phone', cleanPhone);
+    sessionStorage.setItem('rentox_cust_name', cleanName);
     setIsRegistered(true);
     fetchMessages(cleanPhone);
   };
@@ -90,7 +89,7 @@ export default function CustomerSupportWidget() {
         message: msg
       };
 
-      const res = await axios.post(`${API_BASE}?action=send_message`, payload);
+      const res = await axios.post(`${endpoints.support}&action=send_message`, payload);
       if (res.data && res.data.status === 'success') {
         setMessages(prev => [...prev, res.data.data]);
       }

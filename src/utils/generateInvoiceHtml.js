@@ -3,7 +3,14 @@
  * Matches `flutterdriverapp/lib/booking_invoice.dart` styling, color palette, and business rules.
  */
 
-export const generateInvoiceHtml = (booking) => {
+const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+
+export const generateInvoiceHtml = (input) => {
+  // The invoice template only uses scalar text and numeric values.
+  const booking = Object.fromEntries(Object.entries(input).map(([key, value]) => [
+    key, typeof value === 'string' ? value.replace(/[&<>"']/g, c => entities[c])
+      : typeof value === 'number' || typeof value === 'boolean' ? value : '',
+  ]));
   const isRoundTrip = (booking.trip_type || '').toLowerCase().includes('round');
   const isOneWay = (booking.trip_type || '').toLowerCase().includes('one-way') || (booking.trip_type || '').toLowerCase().includes('oneway');
   const isLocalDuty = (booking.trip_type || '').toLowerCase().includes('local-duty');
@@ -485,7 +492,7 @@ export const generateInvoiceHtml = (booking) => {
         
         <!-- Print Button -->
         <div class="action-bar">
-          <button class="btn-print" onclick="window.print()">
+          <button class="btn-print">
             🖨️ Print / Save as PDF
           </button>
         </div>
@@ -623,12 +630,16 @@ export const generateInvoiceHtml = (booking) => {
 
       </div>
 
-      <script>
-        window.onload = function() {
-          setTimeout(function() { window.print(); }, 600);
-        };
-      </script>
     </body>
     </html>
   `;
 };
+
+export function renderInvoice(target, booking) {
+  const doc = new DOMParser().parseFromString(generateInvoiceHtml(booking), 'text/html');
+  target.opener = null;
+  target.document.replaceChild(target.document.importNode(doc.documentElement, true),
+    target.document.documentElement);
+  target.document.querySelector('.btn-print').addEventListener('click', () => target.print());
+  target.setTimeout(() => { if (!target.closed) target.print(); }, 600);
+}

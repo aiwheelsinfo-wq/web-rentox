@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useContext } from 'react';
 import { useNavigate } from 'react-router-dom';
-import axios from 'axios';
+import axios from '../config/api';
 import Swal from 'sweetalert2';
 import { AppContext } from '../context/AppContext';
 import { endpoints, RAZORPAY_KEY } from '../config/api';
@@ -57,8 +57,8 @@ const Invoice = () => {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (localStorage.getItem('search_tempBookingId') === '347') {
-      localStorage.removeItem('search_tempBookingId');
+    if (sessionStorage.getItem('search_tempBookingId') === '347') {
+      sessionStorage.removeItem('search_tempBookingId');
       setTempBookingId('');
     }
   }, []);
@@ -397,7 +397,7 @@ const Invoice = () => {
         const savedBookingId = response.data.booking_id.toString();
         if (isPayToDriver) {
           setTempBookingId('');
-          localStorage.removeItem('search_tempBookingId');
+          sessionStorage.removeItem('search_tempBookingId');
           window.location.href = `/booking-success?id=${savedBookingId}`;
           return;
         }
@@ -452,7 +452,7 @@ const Invoice = () => {
             });
             if (verifyResponse.data && verifyResponse.data.success === true) {
               setTempBookingId('');
-              localStorage.removeItem('search_tempBookingId');
+              sessionStorage.removeItem('search_tempBookingId');
               window.location.href = `/booking-success?id=${bookingId}`;
             } else {
               setErrorMsg('Payment successful, but failed to update status on server. Please contact support.');

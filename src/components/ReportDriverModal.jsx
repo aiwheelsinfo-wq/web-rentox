@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
-import axios from 'axios';
-import { endpoints } from '../config/api';
+import axios, { endpoints } from '../config/api';
 
 const INCIDENT_CATEGORIES = [
   { id: 'Reckless Driving / Overspeeding', label: '🚗 Reckless Driving / Overspeeding', severity: 'High' },

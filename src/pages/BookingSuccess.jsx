@@ -1,8 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import axios from 'axios';
-import { endpoints } from '../config/api';
-import { generateInvoiceHtml } from '../utils/generateInvoiceHtml';
+import axios, { endpoints } from '../config/api';
+import { renderInvoice } from '../utils/generateInvoiceHtml';
 
 const BookingSuccess = () => {
   const navigate = useNavigate();
@@ -23,7 +22,7 @@ const BookingSuccess = () => {
 
   const fetchBooking = async () => {
     try {
-      const res = await axios.get(`${endpoints.getInvoiceData}?bookingId=${bookingId}`);
+      const res = await axios.get(`${endpoints.getInvoiceData}&bookingId=${bookingId}`);
       if (res.data && !res.data.error) setBooking(res.data);
     } catch (_) {}
     finally { setLoading(false); }
@@ -36,9 +35,7 @@ const BookingSuccess = () => {
       alert("Please allow popups to download/print your invoice.");
       return;
     }
-    const htmlContent = generateInvoiceHtml(booking);
-    printWindow.document.write(htmlContent);
-    printWindow.document.close();
+    renderInvoice(printWindow, booking);
   };
 
   const steps = [

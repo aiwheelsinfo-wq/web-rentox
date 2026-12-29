@@ -1,8 +1,7 @@
 import React, { useState, useEffect, useContext } from 'react';
 import { useNavigate } from 'react-router-dom';
-import axios from 'axios';
+import axios, { endpoints } from '../config/api';
 import { AppContext } from '../context/AppContext';
-import { endpoints } from '../config/api';
 import { parseRoute } from '../utils/routeHelper';
 
 // Fallback high-quality illustrative car images from Unsplash to look premium
@@ -44,7 +43,7 @@ const CarResults = () => {
   const [errorMsg, setErrorMsg] = useState('');
   const [distanceKm, setDistanceKm] = useState(() => {
     if (calculatedDistanceKm && calculatedDistanceKm > 0) return calculatedDistanceKm;
-    const saved = localStorage.getItem('search_calculatedDistanceKm');
+    const saved = sessionStorage.getItem('search_calculatedDistanceKm');
     return saved ? parseFloat(saved) : null;
   });
   const [distChecked, setDistChecked] = useState(false);  // have we finished the check?
@@ -92,7 +91,7 @@ const CarResults = () => {
                 const km = meters / 1000;
                 setDistanceKm(km);
                 if (setCalculatedDistanceKm) setCalculatedDistanceKm(km);
-                localStorage.setItem('search_calculatedDistanceKm', String(km));
+                sessionStorage.setItem('search_calculatedDistanceKm', String(km));
               } else {
                 // Can't determine — allow booking (don't block on API failure)
                 setDistanceKm(999);
@@ -127,30 +126,11 @@ const CarResults = () => {
     setErrorMsg('');
     try {
       const normalizedTripType = (tripType === 'Local-taxi' || tripType === 'Local Taxi') ? 'Local Taxi' : tripType;
-      let url = `${endpoints.selectCarCostList}?tripType=${encodeURIComponent(normalizedTripType)}`;
-      if (distanceKm && distanceKm > 0 && distanceKm !== 999) {
-        url += `&distance=${encodeURIComponent(Math.round(distanceKm))}`;
-      }
-      if (fromAddress) {
-        url += `&fromAddress=${encodeURIComponent(fromAddress)}`;
-      }
-      if (toAddress) {
-        url += `&toAddress=${encodeURIComponent(toAddress)}`;
-      }
-      if (pickupDate) {
-        url += `&pickupDate=${encodeURIComponent(pickupDate)}`;
-      }
-      if (pickupTime) {
-        url += `&pickupTime=${encodeURIComponent(pickupTime)}`;
-      }
-      if (fromLat && fromLng) {
-        url += `&fromLat=${fromLat}&fromLng=${fromLng}`;
-      }
-      if (toLat && toLng) {
-        url += `&toLat=${toLat}&toLng=${toLng}`;
-      }
-
-      const response = await axios.get(url);
+      const fare = { tripType: normalizedTripType, fromAddress, toAddress, pickupDate, pickupTime };
+      if (distanceKm > 0 && distanceKm !== 999) fare.distance = Math.round(distanceKm);
+      if (fromLat != null && fromLng != null) Object.assign(fare, { fromLat, fromLng });
+      if (toLat != null && toLng != null) Object.assign(fare, { toLat, toLng });
+      const response = await axios.post(endpoints.selectCarCostList, fare);
       if (Array.isArray(response.data)) {
         setCars(response.data);
         setFilteredCars(response.data);

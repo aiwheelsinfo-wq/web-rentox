@@ -189,7 +189,7 @@ const PrivacyPolicy = () => {
               <div className="space-y-1.5">
                 <h4 className="font-bold text-[#1C1F26]">2.5 Cookies & Tracking Technologies</h4>
                 <p>
-                  We use technical browser cookies and local storage tokens to maintain your authentication state and remember search addresses. You can adjust your browser properties to block cookies, which may cause sign-in state losses.
+                  We use secure sign-in cookies and temporary tab storage to maintain your authentication state and remember search addresses. You can adjust your browser properties to block cookies, which may cause sign-in state losses.
                 </p>
               </div>
             </div>

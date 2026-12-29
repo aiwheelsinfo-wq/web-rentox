@@ -1,9 +1,8 @@
 import React, { useState, useEffect, useContext } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
-import axios from 'axios';
+import axios, { endpoints } from '../config/api';
 import { AppContext } from '../context/AppContext';
-import { endpoints } from '../config/api';
-import { generateInvoiceHtml } from '../utils/generateInvoiceHtml';
+import { renderInvoice } from '../utils/generateInvoiceHtml';
 import { parseRoute } from '../utils/routeHelper';
 import TripReviewModal from '../components/TripReviewModal';
 import ReportDriverModal from '../components/ReportDriverModal';
@@ -13,7 +12,7 @@ const BookingStatus = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const token = searchParams.get('token') || '';
-  const { phoneNumber, isLoggedIn } = useContext(AppContext);
+  const { phoneNumber, isLoggedIn, logoutUser } = useContext(AppContext);
 
   const [unauthorizedInfo, setUnauthorizedInfo] = useState(null);
 
@@ -57,13 +56,13 @@ const BookingStatus = () => {
     setErrorMsg('');
     try {
       const cleanPhone = (phoneNumber || '').replace(/\D/g, '').slice(-10);
-      const url = `${endpoints.getInvoiceData}?bookingId=${id}${cleanPhone ? `&phone=${cleanPhone}` : ''}${token ? `&token=${token}` : ''}`;
-      const response = await axios.get(url);
+      const response = await axios.get(endpoints.getInvoiceData, {
+        params: { bookingId: id, token: token || undefined },
+      });
       if (response.data && !response.data.error) {
         const data = response.data;
         const bookingMobile = (data.mobile || '').replace(/\D/g, '').slice(-10);
         const bookerId = (data.booker_id || '').replace(/\D/g, '').slice(-10);
-        const expectedToken = data.tracking_token || '';
 
         // Ownership Guard: If logged in with a DIFFERENT mobile than the booking
         if (isLoggedIn && cleanPhone && cleanPhone !== bookingMobile && cleanPhone !== bookerId) {
@@ -77,7 +76,7 @@ const BookingStatus = () => {
         }
 
         // Token Guard: If NOT logged in, require a valid token from WhatsApp/Email
-        if (!isLoggedIn && (!token || (expectedToken && token !== expectedToken))) {
+        if (!isLoggedIn && !token) {
           setUnauthorizedInfo({
             type: 'require_login'
           });
@@ -117,7 +116,9 @@ const BookingStatus = () => {
         setLoading(false);
       }
     } catch (e) {
-      if (e.response?.status === 403 && e.response?.data?.unauthorized) {
+      if (!isLoggedIn && [401, 403].includes(e.response?.status)) {
+        setUnauthorizedInfo({ type: 'require_login' });
+      } else if (e.response?.status === 403 && e.response?.data?.unauthorized) {
         const cleanPhone = (phoneNumber || '').replace(/\D/g, '').slice(-10);
         setUnauthorizedInfo({
           type: 'different_account',
@@ -133,7 +134,7 @@ const BookingStatus = () => {
 
   const fetchIncidentDetails = async (bookingId) => {
     try {
-      const res = await axios.get(`${endpoints.getTripIncidents}?booking_id=${bookingId}`);
+      const res = await axios.get(`${endpoints.getTripIncidents}&booking_id=${bookingId}`);
       if (res.data && res.data.success && res.data.has_reported) {
         setIncidentReport(res.data.latest_report);
       }
@@ -144,7 +145,7 @@ const BookingStatus = () => {
 
   const fetchReviewDetails = async (bookingId) => {
     try {
-      const res = await axios.get(`${endpoints.getTripReview}?booking_id=${bookingId}`);
+      const res = await axios.get(`${endpoints.getTripReview}&booking_id=${bookingId}`);
       if (res.data && res.data.success) {
         setHasReviewed(Boolean(res.data.has_reviewed));
         setTripReview(res.data.review);
@@ -174,7 +175,7 @@ const BookingStatus = () => {
 
   const fetchDriverDetails = async (driverId) => {
     try {
-      const response = await axios.get(`${endpoints.driverDetails}?driver_id=${driverId}`);
+      const response = await axios.get(`${endpoints.driverDetails}&driver_id=${driverId}`);
       if (response.data && response.data.status === 'success') {
         setDriver(response.data.data);
       }
@@ -252,9 +253,7 @@ const BookingStatus = () => {
       alert("Please allow popups to download/print your invoice.");
       return;
     }
-    const htmlContent = generateInvoiceHtml(booking);
-    printWindow.document.write(htmlContent);
-    printWindow.document.close();
+    renderInvoice(printWindow, booking);
   };
 
   const getAdvanceReceiptDetails = () => {
@@ -377,9 +376,8 @@ const BookingStatus = () => {
           <div className="mt-6 flex flex-col gap-2.5">
             <button
               onClick={() => {
-                localStorage.removeItem('cust_phone_number');
                 const targetUrl = `/status/${id}${token ? `?token=${token}` : ''}`;
-                navigate(`/profile?redirect=${encodeURIComponent(targetUrl)}`);
+                logoutUser(`/profile?redirect=${encodeURIComponent(targetUrl)}`);
               }}
               className="w-full bg-[#1E3A8A] text-white py-3 rounded-xl text-xs font-bold hover:bg-[#172554] transition shadow-sm"
             >

@@ -1,8 +1,7 @@
 import React, { useState, useContext, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import axios from 'axios';
+import axios, { endpoints } from '../config/api';
 import { AppContext } from '../context/AppContext';
-import { endpoints } from '../config/api';
 import { parseRoute, buildRouteString } from '../utils/routeHelper';
 
 const CITIES = [
@@ -511,7 +510,7 @@ const Search = () => {
               if (el.distance && el.distance.value) {
                 const km = el.distance.value / 1000;
                 if (setCalculatedDistanceKm) setCalculatedDistanceKm(km);
-                localStorage.setItem('search_calculatedDistanceKm', String(km));
+                sessionStorage.setItem('search_calculatedDistanceKm', String(km));
               }
             }
           }
@@ -790,7 +789,7 @@ const Search = () => {
             // Construct formatted multi-stop route
             const fullRoute = buildRouteString(intermediateStops, dropAddress);
             setToAddress(fullRoute);
-            localStorage.setItem('search_toAddress', fullRoute);
+            sessionStorage.setItem('search_toAddress', fullRoute);
 
             const cName = fromCity.city_name || fromCity.cityName || 'City';
             // Check intermediate stops boundary

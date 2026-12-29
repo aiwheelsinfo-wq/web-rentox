@@ -1,3 +1,4 @@
+import { localDate } from '../utils/pickup';
 import React, { useState, useEffect, useContext } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { AppContext } from '../context/AppContext';
@@ -16,14 +17,17 @@ const RoutePage = () => {
     setFromLng,
     setToLat,
     setToLng,
-    setCalculatedDistanceKm,
-    isLoggedIn
+    setCalculatedDistanceKm
   } = useContext(AppContext);
 
   const route = getRouteBySlug(slug);
 
   const [selectedType, setSelectedType] = useState('One-way');
-  const [date, setDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [date, setDate] = useState(() => {
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    return localDate(tomorrow);
+  });
   const [time, setTime] = useState('10:00 AM');
   const [openFaq, setOpenFaq] = useState(0);
   const [bookingLoading, setBookingLoading] = useState(false);
@@ -177,11 +181,7 @@ const RoutePage = () => {
 
     try {
       await new Promise((resolve) => setTimeout(resolve, 450));
-      if (!isLoggedIn) {
-        navigate('/profile?redirect=/results');
-      } else {
-        navigate('/results');
-      }
+      navigate('/results');
     } catch (err) {
       console.error(err);
     } finally {
@@ -303,7 +303,7 @@ const RoutePage = () => {
                       </label>
                       <input
                         type="date"
-                        min={new Date().toISOString().split('T')[0]}
+                        min={localDate()}
                         value={date}
                         onChange={(e) => setDate(e.target.value)}
                         className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-amber-400"

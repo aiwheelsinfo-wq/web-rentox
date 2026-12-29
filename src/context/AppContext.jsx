@@ -1,3 +1,4 @@
+import { localDate } from '../utils/pickup';
 import { clearPrivateData, signalAccountChange } from '../utils/privateData';
 import React, { createContext, useState, useEffect, useCallback } from 'react';
 import axios, { endpoints } from '../config/api';
@@ -77,7 +78,7 @@ export const AppProvider = ({ children }) => {
   const [fromAddress, setFromAddress] = useState(() => sessionStorage.getItem('search_fromAddress') || 'Pune, Maharashtra, India');
   const [toAddress, setToAddress] = useState(() => sessionStorage.getItem('search_toAddress') || 'Mumbai, Maharashtra, India');
   const getInitialPickupDate = () => {
-    const today = new Date().toISOString().split('T')[0];
+    const today = localDate();
     const saved = sessionStorage.getItem('search_pickupDate');
     if (saved && saved >= today) return saved;
     return today;

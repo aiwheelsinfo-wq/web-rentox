@@ -1,3 +1,4 @@
+import { localDate, suggestedPickup } from '../utils/pickup';
 import React, { useState, useContext, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import axios, { endpoints } from '../config/api';
@@ -184,8 +185,6 @@ const Search = () => {
     returnDate, setReturnDate,
     returnTime, setReturnTime,
     setTempBookingId,
-    phoneNumber,
-    isLoggedIn,
     fromLat, setFromLat,
     fromLng, setFromLng,
     toLat, setToLat,
@@ -209,7 +208,9 @@ const Search = () => {
   const [boundaryMatch, setBoundaryMatch] = useState(null);
   const [intraCityMatch, setIntraCityMatch] = useState(null);
   const [outstationBoundaryMatch, setOutstationBoundaryMatch] = useState(null);
-  const [minAdvanceHours, setMinAdvanceHours] = useState(5.0);
+  const [minAdvanceHours, setMinAdvanceHours] = useState(null);
+  const pickupEdited = React.useRef(false);
+  const autoPickup = React.useRef(false);
 
   // Restore stops and drop address if toAddress was populated previously for Local-Duty
   useEffect(() => {
@@ -231,13 +232,12 @@ const Search = () => {
   // Fetch dynamic booking configuration (advance hours) from database
   useEffect(() => {
     let isMounted = true;
-    axios.get(endpoints.getBookingConfig)
-      .then((res) => {
-        if (isMounted && res.data && res.data.success && res.data.min_advance_booking_hours !== undefined) {
-          setMinAdvanceHours(Number(res.data.min_advance_booking_hours));
-        }
+    axios.get(endpoints.getBookingConfig, { timeout: 5000 })
+      .then(({ data }) => {
+        const hours = Number(data?.min_advance_booking_hours ?? NaN);
+        if (isMounted) setMinAdvanceHours(data?.success && Number.isFinite(hours) && hours >= 0 ? hours : 5);
       })
-      .catch((err) => console.warn('Could not load booking config:', err));
+      .catch(() => { if (isMounted) setMinAdvanceHours(5); });
     return () => { isMounted = false; };
   }, []);
 
@@ -524,18 +524,34 @@ const Search = () => {
     return () => { isMounted = false; };
   }, [fromAddress, toAddress, fromLat, fromLng, toLat, toLng, tripType]);
 
+  const leadTime = tripType === 'Local-taxi' ? 0 : minAdvanceHours;
+
   useEffect(() => {
-    if (!pickupDate) {
-      const tomorrow = new Date();
-      tomorrow.setDate(tomorrow.getDate() + 1);
-      setPickupDate(tomorrow.toISOString().split('T')[0]);
-    }
+    if (leadTime === null || pickupEdited.current) return;
+    const refresh = () => {
+      if (pickupEdited.current) return;
+      const now = new Date();
+      const selected = new Date(pickupDate + 'T' + convert12hTo24hInput(pickupTime));
+      const remaining = selected.getTime() - now.getTime() - leadTime * 3600_000;
+      if (!autoPickup.current && remaining >= 0) return;
+      if (autoPickup.current && leadTime && remaining > 60000) return;
+      autoPickup.current = true;
+      const next = suggestedPickup(now, leadTime);
+      setPickupDate(next.date);
+      setPickupTime(convert24hTo12h(next.time));
+    };
+    refresh();
+    const timer = setInterval(refresh, 30000);
+    return () => clearInterval(timer);
+  }, [leadTime, pickupDate, pickupTime, setPickupDate, setPickupTime]);
+
+  useEffect(() => {
     if (!returnDate) {
       const dayAfter = new Date();
       dayAfter.setDate(dayAfter.getDate() + 2);
-      setReturnDate(dayAfter.toISOString().split('T')[0]);
+      setReturnDate(localDate(dayAfter));
     }
-  }, [pickupDate, returnDate, setPickupDate, setReturnDate]);
+  }, [returnDate, setReturnDate]);
 
   const scrollToBookingWidget = () => {
     const el = document.getElementById('booking-widget');
@@ -755,7 +771,6 @@ const Search = () => {
       const rDate = new Date(`${returnDate}T${convertTimeTo24h(returnTime)}`);
       if (rDate <= travelDateTime) { setErrorMsg('Return must be after pickup.'); return; }
     }
-    if (!isLoggedIn) { navigate('/profile'); return; }
 
     setLoading(true);
 
@@ -1433,8 +1448,8 @@ const Search = () => {
                     type="date"
                     className="agni-input w-full pl-10 pr-4 py-2.5 sm:py-3 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-semibold text-slate-900 outline-none cursor-pointer focus:border-[#008CFF] focus:bg-white focus:ring-4 focus:ring-[#008cff]/5 transition-all"
                     value={pickupDate}
-                    min={new Date().toISOString().split('T')[0]}
-                    onChange={(e) => setPickupDate(e.target.value)}
+                    min={localDate()}
+                    onChange={(e) => { pickupEdited.current = true; setPickupDate(e.target.value); }}
                   />
                 </div>
               </div>
@@ -1446,17 +1461,17 @@ const Search = () => {
                   <button
                     type="button"
                     onClick={() => {
-                      const nowTime = getCurrentTimeString();
-                      setPickupTime(nowTime);
-                      const todayStr = new Date().toISOString().split('T')[0];
-                      if (!pickupDate || pickupDate < todayStr) {
-                        setPickupDate(todayStr);
-                      }
+                      pickupEdited.current = false;
+                      autoPickup.current = true;
+                      const next = suggestedPickup(new Date(), leadTime ?? 5);
+                      setPickupDate(next.date);
+                      setPickupTime(convert24hTo12h(next.time));
+                      setErrorMsg('');
                     }}
                     className="text-[10px] font-bold text-[#008CFF] hover:text-[#0070cc] flex items-center gap-1 transition-colors px-1.5 py-0.5 rounded bg-blue-50 hover:bg-blue-100"
-                    title="Set to current time"
+                    title="Set the next available pickup time"
                   >
-                    <i className="fas fa-bolt text-amber-500"></i> Set to Now
+                    <i className="fas fa-bolt text-amber-500"></i> {leadTime === 0 ? 'Set to Now' : 'Next available'}
                   </button>
                 </div>
                 <div className="relative">
@@ -1467,6 +1482,7 @@ const Search = () => {
                     value={convert12hTo24hInput(pickupTime)}
                     onChange={(e) => {
                       if (e.target.value) {
+                        pickupEdited.current = true;
                         setPickupTime(convert24hTo12h(e.target.value));
                       }
                     }}
@@ -1486,7 +1502,7 @@ const Search = () => {
                       type="date"
                       className="agni-input w-full pl-10 pr-4 py-2.5 sm:py-3 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-semibold text-slate-900 outline-none cursor-pointer focus:border-[#008CFF] focus:bg-white focus:ring-4 focus:ring-[#008cff]/5 transition-all"
                       value={returnDate}
-                      min={pickupDate || new Date().toISOString().split('T')[0]}
+                      min={pickupDate || localDate()}
                       onChange={(e) => setReturnDate(e.target.value)}
                     />
                   </div>
@@ -1517,7 +1533,7 @@ const Search = () => {
                 className={`w-full py-4 bg-[#F5A623] hover:bg-[#e09612] text-slate-950 rounded-2xl font-black text-xs sm:text-sm uppercase tracking-wider transition shadow-lg shadow-amber-500/20 hover:shadow-xl flex items-center justify-center gap-2.5 ${
                   loading ? 'opacity-90 cursor-wait' : 'cursor-pointer'
                 }`}
-                disabled={loading}
+                disabled={loading || leadTime === null}
               >
                 {loading ? (
                   <>

@@ -5,6 +5,28 @@ import Swal from 'sweetalert2';
 import { AppContext } from '../context/AppContext';
 import { endpoints, RAZORPAY_KEY } from '../config/api';
 import { parseRoute } from '../utils/routeHelper';
+import Profile from './Profile';
+
+function CheckoutLogin({ onDismiss, ...props }) {
+  const dialog = React.useRef(null);
+  useEffect(() => {
+    const element = dialog.current;
+    element.showModal();
+    return () => element.close();
+  }, []);
+  return (
+    <dialog ref={dialog} aria-label="Sign in to continue booking" onCancel={onDismiss}
+      className="m-auto w-[94vw] max-w-md max-h-[90dvh] overflow-auto rounded-2xl bg-white p-0 backdrop:bg-black/60">
+      <div className="sticky top-0 z-10 flex items-center justify-between bg-white px-4 py-2">
+        <strong className="text-sm">Sign in to continue booking</strong>
+        <button type="button" aria-label="Close login" className="w-9 h-9 text-xl" onClick={onDismiss}>&times;</button>
+      </div>
+      <Profile {...props} onCheckoutLogin={(phone) => {
+        if (dialog.current?.open) props.onCheckoutLogin(phone);
+      }} />
+    </dialog>
+  );
+}
 
 const Invoice = () => {
   const navigate = useNavigate();
@@ -29,7 +51,7 @@ const Invoice = () => {
     setUserRole,
     agentStatus,
     agentProfile,
-    fetchAgentStatus,
+    loginUser,
     agentCommission,
     setAgentCommission
   } = useContext(AppContext);
@@ -77,26 +99,32 @@ const Invoice = () => {
       .catch(err => console.warn("Failed to pre-fetch active Razorpay key:", err));
   }, []);
 
-  useEffect(() => {
-    if (!isLoggedIn) {
-      navigate('/profile');
-      return;
-    }
-    if (!selectedCar) {
-      navigate('/');
-      return;
-    }
-    fetchCustomerDetails();
-    if (phoneNumber && fetchAgentStatus) {
-      fetchAgentStatus(phoneNumber);
-    }
-  }, [isLoggedIn, selectedCar, phoneNumber, fetchAgentStatus]);
+  const [showLogin, setShowLogin] = useState(false);
+  const [resumeCheckout, setResumeCheckout] = useState(false);
+  const [loadedPhone, setLoadedPhone] = useState(null);
+  const bookingForm = React.useRef(null);
 
-  const fetchCustomerDetails = async () => {
+  useEffect(() => {
+    if (!selectedCar) navigate('/');
+    if (!selectedCar || !isLoggedIn || !phoneNumber) return;
+    const controller = new AbortController();
+    fetchCustomerDetails(controller.signal);
+    return () => controller.abort();
+  }, [isLoggedIn, selectedCar, phoneNumber, navigate]);
+
+  useEffect(() => {
+    if (resumeCheckout && isLoggedIn && phoneNumber && loadedPhone === phoneNumber) {
+      setResumeCheckout(false);
+      bookingForm.current?.requestSubmit();
+    }
+  }, [resumeCheckout, isLoggedIn, loadedPhone, phoneNumber]);
+
+  const fetchCustomerDetails = async (signal) => {
     try {
       const response = await axios.post(endpoints.getCustomerData, {
         phone_number: phoneNumber
-      });
+      }, { signal });
+      if (signal.aborted) return;
       if (response.data && response.data.status === 'success' && response.data.user) {
         const u = response.data.user;
         const clean = (val, defaultVal = '') => {
@@ -104,16 +132,19 @@ const Invoice = () => {
           const s = val.toString().trim();
           return s.toLowerCase() === 'not filled' ? defaultVal : s;
         };
-        setName(clean(u.name));
-        setEmail(clean(u.email));
-        setCity(clean(u.city));
-        setPincode(clean(u.pincode === 0 ? '' : u.pincode));
-        setCustMobile(clean(u.phone_number, phoneNumber));
-      } else {
-        setCustMobile(phoneNumber);
+        setName(current => current || clean(u.name));
+        setEmail(current => current || clean(u.email));
+        setCity(current => current || clean(u.city));
+        setPincode(current => current || clean(String(u.pincode) === '0' ? '' : u.pincode));
+        setCustMobile(current => current || clean(u.phone_number, phoneNumber));
       }
-    } catch (e) {
-      setCustMobile(phoneNumber);
+    } catch {
+      // Allow manual entry when the customer profile is unavailable.
+    } finally {
+      if (!signal.aborted) {
+        setCustMobile(current => current || phoneNumber);
+        setLoadedPhone(phoneNumber);
+      }
     }
   };
 
@@ -219,6 +250,7 @@ const Invoice = () => {
     e.preventDefault();
     setErrorMsg('');
 
+    if (!isLoggedIn) return setShowLogin(true);
     if (!name.trim()) return setErrorMsg('Please enter your full name.');
     if (!email.trim()) return setErrorMsg('Please enter your email.');
     if (!city.trim()) return setErrorMsg('Please enter your city.');
@@ -251,6 +283,7 @@ const Invoice = () => {
 
   const submitBookingAndPayment = async () => {
     setShowConfirmModal(false);
+    if (!isLoggedIn) return setShowLogin(true);
     setLoading(true);
     setErrorMsg('');
 
@@ -516,7 +549,7 @@ const Invoice = () => {
           )}
 
           {/* Booking Role & Agent Commission Card (Visible only for One-Way & Round-Trip, hidden for Local Taxi) */}
-          {!isLocalTaxi && (
+          {isLoggedIn && !isLocalTaxi && (
             <div className="bg-white rounded-2xl p-5 border border-gray-100 shadow-sm flex flex-col gap-4">
               {/* Booking Role Header Row */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -735,7 +768,7 @@ const Invoice = () => {
               <i className="fas fa-user-edit text-brandBlue mr-2"></i> Passenger Details
             </h2>
 
-            <form onSubmit={handlePayNow} className="flex flex-col gap-4">
+            <form ref={bookingForm} noValidate={!isLoggedIn} onSubmit={handlePayNow} className="flex flex-col gap-4">
               {errorMsg && (
                 <div className="p-3.5 bg-red-50 border border-red-200 text-red-700 text-xs font-semibold rounded-xl flex items-center gap-2 shadow-2xs">
                   <i className="fas fa-exclamation-circle text-red-500 text-sm flex-shrink-0"></i>
@@ -1369,6 +1402,19 @@ const Invoice = () => {
       </div>
 
       {/* Confirmation Modal overlay sheet */}
+      {showLogin && !isLoggedIn && (
+        <CheckoutLogin
+          initialPhone={custMobile}
+          initialName={name}
+          initialEmail={email}
+          onDismiss={() => setShowLogin(false)}
+          onCheckoutLogin={(phone) => {
+            loginUser(phone, 'customer');
+            setShowLogin(false);
+            setResumeCheckout(true);
+          }}
+        />
+      )}
       {showConfirmModal && (
         <div className="fixed inset-0 z-50 overflow-y-auto bg-brandCharcoal/50 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl border border-gray-100 flex flex-col gap-4 text-center">
@@ -1377,10 +1423,10 @@ const Invoice = () => {
             </div>
             <div>
               <h3 className="text-base font-extrabold text-brandCharcoal">
-                {(isLocalTaxi || tripType === 'One-way' || tripType === 'One-Way' || tripType === 'Local-Duty' || tripType === 'Local-duty' || tripType === 'Round-Trip' || tripType === 'Round-trip') ? 'Confirm Booking' : 'Confirm Advance Payment'}
+                {!hasAdvance ? 'Confirm Booking' : 'Confirm Advance Payment'}
               </h3>
               <p className="text-xs text-gray-500 mt-2 leading-relaxed">
-                {(isLocalTaxi || tripType === 'One-way' || tripType === 'One-Way' || tripType === 'Local-Duty' || tripType === 'Local-duty' || tripType === 'Round-Trip' || tripType === 'Round-trip') ? (
+                {!hasAdvance ? (
                   <>
                     Confirm your booking for this <strong>{selectedCar.carType}</strong> trip. No advance payment is required.
                   </>
@@ -1408,7 +1454,7 @@ const Invoice = () => {
                 onClick={submitBookingAndPayment}
                 className="flex-1 bg-brandBlue text-white hover:bg-blue-600 text-xs font-bold py-3 rounded-xl transition-all shadow-sm"
               >
-                {(isLocalTaxi || tripType === 'One-way' || tripType === 'One-Way' || tripType === 'Local-Duty' || tripType === 'Local-duty' || tripType === 'Round-Trip' || tripType === 'Round-trip') ? 'Confirm Booking' : 'Pay Now'}
+                {!hasAdvance ? 'Confirm Booking' : 'Pay Now'}
               </button>
             </div>
           </div>

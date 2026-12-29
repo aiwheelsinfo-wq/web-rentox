@@ -30,7 +30,7 @@ const heroBgStyle = {
   backgroundSize: 'cover, auto',
 };
 
-const Profile = () => {
+const Profile = ({ onCheckoutLogin, initialPhone = '', initialName = '', initialEmail = '' }) => {
   useTicketFonts();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -51,7 +51,7 @@ const Profile = () => {
     fetchAgentStatus
   } = useContext(AppContext);
 
-  const [phone, setPhone] = useState('');
+  const [phone, setPhone] = useState(initialPhone);
   const [otpSent, setOtpSent] = useState(false);
   const [typedOtp, setTypedOtp] = useState('');
   const [loading, setLoading] = useState(false);
@@ -83,8 +83,8 @@ const Profile = () => {
   const [fetchingProfile, setFetchingProfile] = useState(false);
 
   const [showRegForm, setShowRegForm] = useState(false);
-  const [regName, setRegName] = useState('');
-  const [regEmail, setRegEmail] = useState('');
+  const [regName, setRegName] = useState(initialName);
+  const [regEmail, setRegEmail] = useState(initialEmail);
   const [referralCode, setReferralCode] = useState('');
 
   useEffect(() => {
@@ -326,6 +326,7 @@ const Profile = () => {
       if (response.data && response.data.status === 'success') {
         const { is_registered } = response.data;
         if (is_registered) {
+          if (onCheckoutLogin) return onCheckoutLogin(phone.trim());
           setPendingLoginPhone(phone.trim());
           setShowRoleModal(true);
         } else {
@@ -373,6 +374,7 @@ const Profile = () => {
           });
         }
 
+        if (onCheckoutLogin) return onCheckoutLogin(phone.trim());
         setPendingLoginPhone(phone.trim());
         setShowRoleModal(true);
       } else {
@@ -401,8 +403,8 @@ const Profile = () => {
     fontFamily: "'Inter', sans-serif"
   };
   return (
-    <div className="min-h-screen bg-[#F7F8FA] text-brandCharcoal font-sans">
-      {/* 2. PROFILE HERO BANNER */}
+    <div className={onCheckoutLogin ? "text-brandCharcoal font-sans" : "min-h-screen bg-[#F7F8FA] text-brandCharcoal font-sans"}>
+      {!onCheckoutLogin && (
       <div className="bg-[#1C1F26] text-white px-4 sm:px-8 py-8 shadow-sm">
         <div className={`mx-auto flex items-center justify-between ${isLoggedIn ? 'max-w-6xl' : 'max-w-md'}`}>
           <div>
@@ -429,8 +431,8 @@ const Profile = () => {
         </div>
       </div>
 
-      {/* 3. MAIN PROFILE CONTENT AREA */}
-      <div className={`mx-auto px-4 sm:px-6 lg:px-8 py-8 ${isLoggedIn ? 'max-w-6xl' : 'max-w-md'}`}>
+      )}
+      <div className={onCheckoutLogin ? "" : `mx-auto px-4 sm:px-6 lg:px-8 py-8 ${isLoggedIn ? 'max-w-6xl' : 'max-w-md'}`}>
         {isLoggedIn ? (
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
             
